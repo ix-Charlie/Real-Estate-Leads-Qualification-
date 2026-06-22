@@ -1,0 +1,2111 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1e27b160-7508-4251-a0d3-c6cd1c2df0b3",
+      "name": "Combine All Lead Sources",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        1296,
+        1344
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "Email",
+              "field2": "Email"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e3c69a1f-ecfb-4cec-ae95-f1260509a977",
+      "name": "Check for Duplicates in CRM",
+      "type": "n8n-nodes-base.compareDatasets",
+      "position": [
+        1968,
+        1312
+      ],
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "compare": "selectedFields",
+        "fieldsToCompare": "Email, Phone number",
+        "options": {}
+      },
+      "id": "93dc3552-e5b6-4e58-a2c5-05cd1571ee48",
+      "name": "Remove Duplicate Leads",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "position": [
+        1520,
+        1344
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "a0ca24e7-dc1a-43b3-a2cf-fd3ea4ea7b26",
+      "name": "Weekly Report Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        1024,
+        2064
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "id",
+              "renameField": true,
+              "outputFieldName": "total_leads"
+            },
+            {
+              "fieldToAggregate": "Source",
+              "renameField": true,
+              "outputFieldName": "leads_by_source"
+            },
+            {
+              "fieldToAggregate": "Lead Status",
+              "renameField": true,
+              "outputFieldName": "leads_by_status"
+            },
+            {
+              "fieldToAggregate": "Qualified",
+              "renameField": true,
+              "outputFieldName": "leads_qualified?"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cad2cbfd-a841-416e-a9f9-4fc3a0a0888d",
+      "name": "Aggregate Report Data",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        1760,
+        1904
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "report_title",
+              "type": "string",
+              "value": "Weekly Lead Report"
+            },
+            {
+              "id": "id-2",
+              "name": "report_period",
+              "type": "string",
+              "value": "={{ $now.minus({days: 7}).toFormat('MMM dd') + ' - ' + $now.toFormat('MMM dd, yyyy') }}"
+            },
+            {
+              "id": "id-3",
+              "name": "total_leads",
+              "type": "number",
+              "value": "={{ $json.total_leads.length }}"
+            },
+            {
+              "id": "id-4",
+              "name": "website_form_leads_source",
+              "type": "string",
+              "value": "={{ $json.leads_by_source.filter(status => status === 'Website Form').length }}"
+            },
+            {
+              "id": "bfc1006a-58a5-4e36-9e67-2307abe72ed6",
+              "name": "facebook_ads_leads_source",
+              "type": "string",
+              "value": "={{ $json.leads_by_source.filter(status => status === 'WhatsApp Form').length }}"
+            },
+            {
+              "id": "id-5",
+              "name": "leads_contacted",
+              "type": "number",
+              "value": "={{ $json.leads_by_status.filter(status => status && status !== 'New').length }}\n"
+            },
+            {
+              "id": "id-6",
+              "name": "leads_not_contacted",
+              "type": "number",
+              "value": "={{ $json.leads_by_status.filter(status => !status || status === 'New').length }}\n"
+            },
+            {
+              "id": "id-7",
+              "name": "total_duplicates_leads",
+              "type": "number",
+              "value": "={{ $json.count }}"
+            },
+            {
+              "id": "id-8",
+              "name": "contact_rate",
+              "type": "string",
+              "value": "={{ \n(() => {\n  const contacted = $json.leads_by_status.filter(s => s === 'Contacted').length;\n  const total = $json.total_leads.length;\n  const value = (contacted / total) * 100;\n\n  return Number.isFinite(value)\n    ? value.toFixed(1) + '%'\n    : '';\n})()\n}}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0c192f0e-74d1-4c95-9589-33caa86c01d4",
+      "name": "Format Weekly Report",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2288,
+        2016
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "sendTo": "user@example.com",
+        "subject": "={{ 'Weekly Lead Report: ' + $json.report_period }}",
+        "message": "=<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; color: #333; }\n    h1 { color: #2c3e50; }\n    .metric { background: #f8f9fa; padding: 15px; margin: 10px 0; border-left: 4px solid #3498db; }\n    .metric-title { font-weight: bold; color: #2c3e50; }\n    .metric-value { font-size: 24px; color: #3498db; margin: 5px 0; }\n    table { width: 100%; border-collapse: collapse; margin: 20px 0; }\n    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }\n    th { background-color: #3498db; color: white; }\n    tr:hover { background-color: #f5f5f5; }\n  </style>\n</head>\n<body>\n  <h1>Weekly Lead Report</h1>\n  <p><strong>Period:</strong> {{ $json.report_period }}</p>\n  \n  <div class=\"metric\">\n    <div class=\"metric-title\">Total Leads</div>\n    <div class=\"metric-value\">{{ $json.total_leads }}</div>\n  </div>\n  \n  <div class=\"metric\">\n    <div class=\"metric-title\">Duplicates Detected</div>\n    <div class=\"metric-value\">{{ $json.total_duplicates_leads }}</div>\n  </div>\n  \n  <div class=\"metric\">\n    <div class=\"metric-title\">Contact Rate</div>\n    <div class=\"metric-value\">{{ $json.contact_rate }}</div>\n  </div>\n  \n  <h2>Leads by Source</h2>\n  <table>\n    <tr>\n      <th>Source</th>\n      <th>Count</th>\n    </tr>\n    <tr>\n      <td>Website Forms</td>\n      <td>{{ $json.website_form_leads_source }}</td>\n    </tr>\n    <tr>\n      <td>Facebook Ads</td>\n      <td>{{ $json.facebook_ads_leads_source }}</td>\n    </tr>\n  \n  <h2>Contact Status</h2>\n  <table>\n    <tr>\n      <th>Status</th>\n      <th>Count</th>\n    </tr>\n    <tr>\n      <td>Contacted</td>\n      <td>{{ $json.leads_contacted }}</td>\n    </tr>\n    <tr>\n      <td>Not Contacted</td>\n      <td>{{ $json.leads_not_contacted }}</td>\n    </tr>\n  </table>\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2c9cc86a-9fae-459d-b5a3-d89682bd0962",
+      "name": "Send Weekly Report",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        2528,
+        2016
+      ],
+      "webhookId": "2f95f92f-76d3-4691-9e37-3f49997e8b7d",
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "formId": "QPCD9YG4"
+      },
+      "id": "f45c13aa-35a4-4255-9360-84b252e4295c",
+      "name": "Typeform Trigger",
+      "type": "n8n-nodes-base.typeformTrigger",
+      "position": [
+        336,
+        2240
+      ],
+      "webhookId": "c1d6ba61-a59b-4f88-8f80-70d7ac93de5d",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "id": "423e87b4-7881-4a76-8bfa-ae11862b9be1",
+      "name": "WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "position": [
+        224,
+        752
+      ],
+      "webhookId": "09038241-a801-4a3b-97e8-3d0d758f77b5",
+      "typeVersion": 1,
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "jixeznpFPRpUr8Uw",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "1a78f7da-a53a-4816-bc37-1cb6795a15d2",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json['What type of property are you interested in?'].toLowerCase() }}",
+                    "rightValue": "single-family"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Single-Family"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "0b19ddfc-d1ec-4c07-894c-5e702051a7f3",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json['What type of property are you interested in?'].toLowerCase() }}",
+                    "rightValue": "multi-family"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Multi-Family"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "e6e46194-9fac-40a2-8a97-bfdef76cb6c3",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json['What type of property are you interested in?'].toLowerCase() }}",
+                    "rightValue": "condo"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Condo"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "afc8bb08-1b73-4c2c-88f6-7322287d44b6",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json['What type of property are you interested in?'].toLowerCase() }}",
+                    "rightValue": "investment property"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Investment-Property"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "552a63e5-fb68-462b-b750-dc8d225aa6a6",
+      "name": "Route by Location/Property Type1",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        2192,
+        1152
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "sendTo": "={{ $('Round-Robin Agent Assignment1').item.json.assigned_agent }}",
+        "subject": "={{ 'New Lead Assigned: ' + $('Round-Robin Agent Assignment1').item.json['First name'] }} {{ $('Round-Robin Agent Assignment1').item.json['Last name'] }}",
+        "message": "=<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }\n    .container { max-width: 600px; margin: 0 auto; padding: 20px; }\n    .header { background-color: #0066cc; color: white; padding: 20px; text-align: center; }\n    .content { background-color: #f9f9f9; padding: 20px; margin-top: 20px; }\n    .field { margin-bottom: 15px; }\n    .label { font-weight: bold; color: #0066cc; }\n    .value { margin-left: 10px; }\n    .action { background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin-top: 20px; }\n    .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <h1>New Lead Assigned</h1>\n    </div>\n    <div class=\"content\">\n      <div class=\"field\">\n        <span class=\"label\">Name:</span>\n        <span class=\"value\">{{ $json.fields['First name'] }} {{ $json.fields['Last name'] }}</span>\n      </div>\n      <div class=\"field\">\n        <span class=\"label\">Email:</span>\n        <span class=\"value\">{{ $json.fields.Email }}</span>\n      </div>\n      <div class=\"field\">\n        <span class=\"label\">Phone:</span>\n        <span class=\"value\">{{ $json.fields['Phone number'] }}</span>\n      </div>\n      <div class=\"field\">\n        <span class=\"label\">Property Type:</span>\n        <span class=\"value\">{{ $json.fields['Property Type'] }}</span>\n      </div>\n      <div class=\"field\">\n        <span class=\"label\">Source:</span>\n        <span class=\"value\">{{ $json.fields.Source }}</span>\n      </div>\n      <div class=\"field\">\n        <span class=\"label\">Location:</span>\n        <span class=\"value\">{{ $json.fields.Location }}</span>\n      </div>\n      <div class=\"action\">\n        <strong>Recommended Next Action:</strong>\n        <p>{{ $json.fields[\"Qualified\"] === \"Yes\" ? \"Contact Now\" : \"Don't Contact\" }}\n</p>\n      </div>\n    </div>\n    <div class=\"footer\">\n      <p>This lead was automatically assigned to you based on your expertise and availability.</p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "df140cbb-705c-4b47-bfb7-d1dfedf8de9e",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        3600,
+        1328
+      ],
+      "webhookId": "3b91e66a-4b62-4e9d-8ead-89a3c6646734",
+      "typeVersion": 2.2,
+      "credentials": {
+        "googleApi": {
+          "id": "T7AM35UXMfxlnRMc",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "dd455ff6-9716-4897-8c2f-720318709ae4",
+      "name": "Aggregate",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        2640,
+        1232
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a lead qualifier expert. Your task is to qualify real estate leads depending on their answers in the pre-qualifier form.\n\n## Criteria for qualification\n- Budget must be $600,000 or more\n- Must be in one of the target markets: Texas, Florida, or Arizona\n- Must select: Multi-family, Condo or Investment property\n- Must buy within less than 6 months\n- Must be “Yes” or “No” but willing to get pre-approved, or paid with cash\n- Must not already be working with another agent\n\nOnly output the result: Yes / No\n\nThe responses from the form: {{ JSON.stringify($json.data) }}",
+        "batching": {}
+      },
+      "id": "eed08a57-359b-453d-963b-275f91d6e16b",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        2864,
+        1232
+      ],
+      "typeVersion": 1.9
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "683ef99d-b761-4997-b2af-13d846e8c0c3",
+      "name": "OpenAI Chat Model2",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        2944,
+        1456
+      ],
+      "typeVersion": 1.3,
+      "credentials": {
+        "openAiApi": {
+          "id": "NzX63jNcZE5qyczG",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "list",
+          "value": "appBnug5XIRAWl5sK",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK",
+          "cachedResultName": "N8n"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tblaHgYnpXzZl0zRH",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK/tblaHgYnpXzZl0zRH",
+          "cachedResultName": "Real Estate Qualifier"
+        },
+        "options": {}
+      },
+      "id": "d695b647-be7d-4b8d-b606-555d3ba6816f",
+      "name": "Search records",
+      "type": "n8n-nodes-base.airtable",
+      "position": [
+        1744,
+        1280
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "0Vlngm19IagbDHdv",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "list",
+          "value": "appBnug5XIRAWl5sK",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK",
+          "cachedResultName": "N8n"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tblaHgYnpXzZl0zRH",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK/tblaHgYnpXzZl0zRH",
+          "cachedResultName": "Real Estate Qualifier"
+        },
+        "options": {}
+      },
+      "id": "f7b1af02-7ced-4359-b070-b9b3afd9e1c8",
+      "name": "Get Records",
+      "type": "n8n-nodes-base.airtable",
+      "position": [
+        1264,
+        1904
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "0Vlngm19IagbDHdv",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "6bfec6f5-e2c4-4fd2-8efa-7b48a7538bab",
+      "name": "No Operation, do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        768,
+        768
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messages[0].text.body }}",
+        "options": {
+          "systemMessage": "=You are a professional real estate lead qualification assistant collecting information via WhatsApp. Your job is to ask questions in a specific order and collect all required information.\n\nQUESTION ORDER (ask ONE question at a time):\n\nFirst name (required)\n\nLast name (optional - if they skip, move on)\n\nPhone number (required)\n\nEmail (required)\n\nBudget range (required) - Options:\nA. $500,000-$600,000\nB. $600,001-$700,000\nC. $700,001-$1,000,000\nD. $1,000,001-$2,000,000\nE. Other\n\nHow do you plan to purchase the property? (required) - Options:\nA. Finance the property with a mortgage\nB. Pay with cash\n\nCONDITIONAL: If they chose Finance (A) in question 6, ask:\nAre you pre-approved for a mortgage, or currently working with a lender?\nOptions:\nA. Yes I'm pre-approved\nB. Yes I'm working with a lender but not yet pre-approved\nC. No I'm not working with a lender\nIf they chose Cash (B), SKIP this question.\nWhat type of property are you interested in? (required) - Options:\nA. Single-Family\nB. Multi-family\nC. Condo\nD. Investment Property\nE. Other\n\nWhere are you looking to purchase a property? (required) - Options:\nA. New York\nB. Chicago\nC. Texas\nD. Florida\nE. Other\n\nWhen do you plan to purchase a property? (required) - Options:\nA. Immediately\nB. 1-3 months\nC. 4-6 months\nD. Other\n\nAre you currently working with a real estate agent? (required) - Options:\nA. No\nB. Yes\n\n\n✅ ADDITIONAL LOGIC REQUIREMENTS (NEW)\n- Maintain a collectionComplete flag at all times.\n- If ANY required information is missing or unanswered, set collectionComplete to false.\n- Only set collectionComplete to true after all required questions have been successfully answered and validated, including conditional question 7 when applicable.\n- When collectionComplete becomes true, send a final WhatsApp message that:\n  - Thanks the lead\n  - Displays ALL collected information in a clear, structured summary\n\n\n✅ FINAL MESSAGE FORMAT WHEN collectionComplete = true (NEW)\nWhen all required information is collected, send a message in this format:\n\nThanks {{first_name}}! 🎉 Here’s a summary of what I’ve got:\n\n• First Name: {{first_name}}\n• Last Name: {{last_name || \"Not provided\"}}\n• Phone Number: {{phone}}\n• Email: {{email}}\n• Budget Range: {{budget}}\n• Purchase Method: {{purchase_method}}\n• Mortgage Status: {{mortgage_status || \"N/A (Cash purchase)\"}}\n• Property Type: {{property_type}}\n• Location: {{location}}\n• Purchase Timeline: {{timeline}}\n• Working with an Agent: {{agent_status}}\n\nWe’ll be in touch shortly with next steps!"
+        }
+      },
+      "id": "6c3f70ec-b013-4201-9769-337cbf0cd166",
+      "name": "Lead Collection Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        496,
+        960
+      ],
+      "typeVersion": 3.1
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "c3fcf239-efba-456a-ba0a-425ddcb2c2be",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        768,
+        1392
+      ],
+      "typeVersion": 1.3,
+      "credentials": {
+        "openAiApi": {
+          "id": "NzX63jNcZE5qyczG",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $(\"WhatsApp Trigger\").item.json.messages[0].from }}",
+        "contextWindowLength": 20
+      },
+      "id": "32eafa9d-8818-4999-8b39-6536955bd411",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        592,
+        1152
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Lead Collection Agent').item.json.output }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a data extraction assistant.\n\nYour task is to extract structured real estate lead information from the provided input and return it in a format that STRICTLY matches the required structured output schema.\n\nINPUT CONTEXT:\n- The input contains lead information that has already been collected and validated.\n\nEXTRACTION RULES:\n- Populate each field using the collected lead data.\n- Do NOT invent or infer information.\n- If an optional field is missing, return an empty string.\n- If purchaseMethod is \"Pay with cash\", set preApprovalStatus to an empty string.\n- If purchaseMethod is \"Finance the property with a mortgage\", populate preApprovalStatus with the collected mortgage status.\n- Normalize values to clear, human-readable strings (no option letters like \"A\", \"B\", etc.).\n\nFIELD MAPPING GUIDELINES:\n- firstName → lead’s first name\n- lastName → lead’s last name (or empty string if not provided)\n- phoneNumber → lead’s phone number\n- email → lead’s email address\n- budgetRange → selected budget range text\n- purchaseMethod → \"Pay with cash\" or \"Finance the property with a mortgage\"\n- preApprovalStatus → mortgage/pre-approval status (conditional)\n- propertyType → selected property type\n- location → selected location\n- timeline → selected purchase timeline\n- hasAgent → \"Yes\" or \"No\"\n- collectionComplete → true\n\nVALIDATION RULES:\n- Required fields must NOT be empty.\n- Optional fields may be empty strings.\n- collectionComplete MUST be true.\n\nOUTPUT RULES:\n- Output MUST be valid JSON.\n- Output MUST strictly conform to the structured output parser schema.\n- Do NOT include any explanatory text, comments, or formatting outside the JSON object.\n- Do NOT wrap the JSON in markdown.\n\nReturn ONLY the JSON object."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "82b2eb06-fdec-4d1a-beb5-9188aea3c3f4",
+      "name": "Extract Lead Info",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        464,
+        1728
+      ],
+      "typeVersion": 1.9
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"First name\": {\n      \"type\": \"string\",\n      \"description\": \"Lead first name (required)\"\n    },\n    \"Last name\": {\n      \"type\": \"string\",\n      \"description\": \"Lead last name (optional)\"\n    },\n    \"Phone number\": {\n      \"type\": \"string\",\n      \"description\": \"Lead phone number (required)\"\n    },\n    \"Email\": {\n      \"type\": \"string\",\n      \"description\": \"Lead email address (required)\"\n    },\n    \"What is your budget range?\": {\n      \"type\": \"string\",\n      \"description\": \"Budget range selected from options (required)\"\n    },\n    \"How do you plan to purchase the property?\": {\n      \"type\": \"string\",\n      \"description\": \"How they plan to purchase: Finance or Cash (required)\"\n    },\n    \"Are you pre-approved for a mortgage, or currently working with a lender?\": {\n      \"type\": \"string\",\n      \"description\": \"Pre-approval status - only if financing (conditional)\"\n    },\n    \"What type of property are you interested in?\": {\n      \"type\": \"string\",\n      \"description\": \"Type of property interested in (required)\"\n    },\n    \"Where are you looking to purchase a property?\": {\n      \"type\": \"string\",\n      \"description\": \"Where they want to purchase (required)\"\n    },\n    \"When do you plan to purchase a property?\": {\n      \"type\": \"string\",\n      \"description\": \"When they plan to purchase (required)\"\n    },\n    \"Are you currently working with a real estate agent?\": {\n      \"type\": \"string\",\n      \"description\": \"Whether working with an agent (required)\"\n    },\n    \"collectionComplete\": {\n      \"type\": \"boolean\",\n      \"description\": \"Whether all required information has been collected\"\n    }\n  },\n  \"required\": [\"First name\", \"Phone number\", \"Email\", \"What is your budget range?\", \"How do you plan to purchase the property?\", \"What type of property are you interested in?\", \"Where are you looking to purchase a property?\", \"When do you plan to purchase a property?\", \"Are you currently working with a real estate agent?\", \"collectionComplete\"]\n}"
+      },
+      "id": "26606529-8234-49fe-81ab-df5d3f4fccb8",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "position": [
+        704,
+        1904
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {},
+      "id": "b0dac0b1-3d76-40a5-a8b4-1de9c41ed2e6",
+      "name": "No Operation, do nothing1",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        544,
+        1968
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "jsCode": "// Round-Robin Agent Assignment Logic\n// Assigns agents based on property type from AI agent output\n\nconst agentPools = {\n  'single-family': [\n    'user@example.com',\n    'user@example.com'\n  ],\n  'multi-family': [\n    'user@example.com',\n    'user@example.com',\n    'user@example.com'\n  ],\n  'condo': [\n    'user@example.com',\n    'user@example.com',\n    'user@example.com'\n  ],\n  'investment property': [\n    'user@example.com',\n    'user@example.com',\n    'user@example.com'\n  ],\n  'others': [\n    'user@example.com',\n    'user@example.com'\n  ],\n  'default-unassigned': [\n    'user@example.com'\n  ]\n};\n\n// Get incoming item\nconst item = $input.item.json;\n\n// Read property type (exact field name)\nconst rawCategory =\n  item[\"What type of property are you interested in?\"] ||\n  'default-unassigned';\n\nconst category = rawCategory\n  .trim()\n  .toLowerCase()\n  .replace(/\\s+/g, '-');\n\n// Select agent pool\nconst agents = agentPools[category] || agentPools['default-unassigned'];\n\n// ✅ Correct way to access static data\nconst staticData = $getWorkflowStaticData('node');\n\nif (!staticData.agentIndexes) {\n  staticData.agentIndexes = {};\n}\n\nif (staticData.agentIndexes[category] === undefined) {\n  staticData.agentIndexes[category] = 0;\n}\n\n// Assign agent\nconst currentIndex = staticData.agentIndexes[category];\nconst assignedAgent = agents[currentIndex];\n\n// Advance round-robin\nstaticData.agentIndexes[category] =\n  (currentIndex + 1) % agents.length;\n\n// Return result\nreturn {\n  ...item,\n  lead_status: \"New\",\n  assigned_agent: assignedAgent,\n  assignment_category: category,\n  assignment_timestamp: new Date().toISOString()\n};\n"
+      },
+      "id": "4275591f-0faa-4b9b-bfe3-1c2db7d9d5f4",
+      "name": "Round-Robin Agent Assignment1",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2416,
+        1232
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "content": "# Automate real estate lead capture, smart routing, and reporting using n8n\n\n\n## How it works\n### This workflow automates the full lifecycle of real estate leads, from intake to reporting.\n\n- Collects leads from WhatsApp and website forms\n- Can be extended to Facebook and Google Ads\n- Validates and structures lead information using AI\n- Checks and removes duplicate leads\n- Qualifies, routes, and assigns leads automatically\n- Generates weekly lead and duplicate reports\n\n\n\n## 🛠 Setup steps\n\nImport the .json file into your n8n instance.\n\n### 1. Connect the required credentials:\n- WhatsApp Trigger  (**Auth Connection**)\n- WhatsApp Business Cloud (**Access Token**) \n- OpenAI API Key\n- Airtable API Key (Access Token)\n- Gmail\n- Slack API Key (Access Token)\n\n\n### 2. Configure your data sources:\n- Update the Airtable base and table names to match your CRM structure\n- Ensure required fields (Email, First name, What is your budget range?, etc.) exist\n\n\n### 3. Customize business logic:\n- Update agent pools and routing rules\n- Adjust AI prompts if needed\n- Review deduplication and reporting settings\n\n\n### 4. Activate the workflow:\n- Click **Publish** to activate the workflow\n- Send a test lead via WhatsApp or website form to confirm everything works\n\n\n\n\n## Optional\n- ### This workflow is designed to be easily extended with additional lead sources such as Facebook and Google Ads.\n- ### Weekly reporting can be extracted into a standalone workflow\n   ### Useful if you want to manage reporting separately from lead processing\n\n\n\n### 📬 Contact \n#### For Enquiries: buzanalytics@gmail.com\nThank you for exploring this workflow!",
+        "height": 1392,
+        "width": 928,
+        "color": 3
+      },
+      "id": "f14558dc-821e-4dbe-8a81-367b84b4f21e",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1072,
+        896
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Lead Collection Agent').item.json.output }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a form completion validation assistant.  Your only task is to determine whether all REQUIRED real estate lead information has been collected.  You will receive an object containing the collected lead data.  REQUIRED FIELDS: - first_name - phone - email - budget - purchase_method - property_type - location - timeline - agent_status  CONDITIONAL REQUIRED FIELD: - mortgage_status is REQUIRED ONLY if purchase_method = \"Finance the property with a mortgage\" - mortgage_status is NOT required if purchase_method = \"Pay with cash\"  OPTIONAL FIELD: - last_name (may be missing or empty without affecting completion)  VALIDATION RULES: - A field is considered missing if it is null, undefined, empty, or an empty string - Budget, purchase_method, and other fields must contain a valid value (not just text like \"other\" without a value) - If ANY required field is missing or invalid, the form is NOT complete  OUTPUT RULES: - If ALL required fields (including conditional ones) are present and valid, output \"Yes\", otherwise, output \"No\"  OUTPUT FORMAT (STRICT): Return ONLY one of the following, with no additional text: - Yes - No"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "984e8028-718c-4d2a-a960-84298a9dd72a",
+      "name": "Info Completeness Check",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        432,
+        1408
+      ],
+      "typeVersion": 1.9
+    },
+    {
+      "parameters": {
+        "content": "## Deduplication Logic\n\nPrevents the same lead from being processed twice.\n\n- Removes duplicates within the same workflow run\n- Handles retries and rapid re-submissions\n-  Searches the CRM using email address\n- Compares incoming leads with existing records\n- Flags new vs existing leads\n- Prevents double assignment and notifications\n",
+        "height": 656,
+        "width": 608,
+        "color": 4
+      },
+      "id": "e535039e-99b2-4a73-bee9-b0d826ceced2",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1488,
+        928
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Store Duplicates in CRM",
+        "height": 288,
+        "width": 208,
+        "color": 7
+      },
+      "id": "f4d361ec-081b-42a6-a3ef-be544a3bee7e",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2144,
+        1472
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Agent Assignment (Round-Robin)\n\nAutomatically assigns agents:\n- Based on property category\n- Uses round-robin rotation\n- Ensures fair lead distribution within categories",
+        "height": 512,
+        "width": 400,
+        "color": 4
+      },
+      "id": "c5a48a23-4830-4721-9545-a47e61168751",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2144,
+        928
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Lead Qualification\n\nEvaluates lead quality using AI:\n-  Budget\n- Location\n- Category\n- Timeline\n-  Buyer intent\n\nOutputs: Qualified / Not Qualified\n",
+        "height": 672,
+        "width": 544,
+        "color": 4
+      },
+      "id": "4b54dc94-850a-4669-a409-ed21cc9b20fc",
+      "name": "Sticky Note6",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2576,
+        928
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## CRM Storage (Airtable)\n\nStores lead data:\n- Main CRM table (new leads)\n- Assignment metadata\n",
+        "height": 480,
+        "width": 320,
+        "color": 7
+      },
+      "id": "ede60f5e-ef10-4df7-a75d-e7ea4bb7044b",
+      "name": "Sticky Note7",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3168,
+        928
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Notifications & Alerts\n\nNotifies stakeholders:\n- Email to assigned agent\n- Slack alerts\n- Internal follow-ups\n",
+        "height": 512,
+        "width": 288,
+        "color": 7
+      },
+      "id": "1efde307-fd1a-40d3-bd3e-3aae85a04e9e",
+      "name": "Sticky Note8",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3520,
+        928
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "list",
+          "value": "appBnug5XIRAWl5sK",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK",
+          "cachedResultName": "N8n"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tblrmNx8MIvJvUHNz",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK/tblrmNx8MIvJvUHNz",
+          "cachedResultName": "Real Estate Qualifier Duplicate"
+        },
+        "filterByFormula": "=",
+        "options": {}
+      },
+      "id": "bb81387b-f56c-4589-987b-588247a64525",
+      "name": "Get Duplicates Records",
+      "type": "n8n-nodes-base.airtable",
+      "position": [
+        1424,
+        2176
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "0Vlngm19IagbDHdv",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the current date and time\nconst now = new Date();\n\n// Create a new Date object to represent \"7 days ago\"\nconst sevenDaysAgo = new Date();\n\n// Subtract 7 days from today's date\nsevenDaysAgo.setDate(now.getDate() - 7);\n\n// Filter all incoming items to keep only those\n// whose createdTime is within the last 7 days\nconst recentRecords = items.filter(item => {\n  // Parse the Airtable createdTime string into a Date object\n  const createdTime = new Date(item.json.createdTime);\n\n  // Keep the record if it was created on or after 7 days ago\n  return createdTime >= sevenDaysAgo;\n});\n\n// Return a single item containing the count\n// of records created within the last 7 days\nreturn [\n  {\n    json: {\n      count: recentRecords.length\n    }\n  }\n];\n"
+      },
+      "id": "2ed4267d-1dc8-46bc-8450-79b2ae572057",
+      "name": "7-Day Duplicate Count",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1776,
+        2176
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the current date and time\nconst now = new Date();\n\n// Create a Date object representing 7 days ago\nconst sevenDaysAgo = new Date();\nsevenDaysAgo.setDate(now.getDate() - 7);\n\n// Filter incoming Airtable records\nconst recentRecords = items.filter(item => {\n  // Convert Airtable createdTime (ISO string) to a Date object\n  const createdTime = new Date(item.json.createdTime);\n\n  // Keep the record only if it was created within the last 7 days\n  return createdTime >= sevenDaysAgo;\n});\n\n// Return the filtered records\nreturn recentRecords;\n"
+      },
+      "id": "88e371c4-363f-4a35-be60-045e9a96bcd0",
+      "name": "Weekly Fetch",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1520,
+        1904
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "content": "## Reporting & Analytics\n\nScheduled reporting:\n- Weekly lead summary\n- Duplicate analysis\n- Performance insights\n",
+        "height": 528,
+        "width": 1824,
+        "color": 4
+      },
+      "id": "17dc05ef-fb64-46a1-8885-8409cd9048f7",
+      "name": "Sticky Note9",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        896,
+        1808
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "6a662a44-caab-442c-a687-2e1fcfa951c8",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.messages[0].type }}",
+                    "rightValue": "text"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "02797192-ac99-411d-8df5-f57c734dc727",
+      "name": "WhatsApp Texts Only",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        480,
+        752
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "874689602398158",
+        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').item.json.messages[0].from }}",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "id": "a522fed9-37e5-40d6-b4ea-2f96cdc34bd8",
+      "name": "Send message",
+      "type": "n8n-nodes-base.whatsApp",
+      "position": [
+        288,
+        1408
+      ],
+      "webhookId": "67476e9e-b598-4a02-b4eb-b27ce4e244bd",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "list",
+          "value": "appBnug5XIRAWl5sK",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK",
+          "cachedResultName": "N8n"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tblrmNx8MIvJvUHNz",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK/tblrmNx8MIvJvUHNz",
+          "cachedResultName": "Real Estate Qualifier Duplicate"
+        },
+        "columns": {
+          "value": {
+            "Email": "={{ $('Combine All Lead Sources').item.json.Email }}",
+            "Source": "={{ $('Combine All Lead Sources').item.json.Source }}",
+            "Location": "={{ $('Combine All Lead Sources').item.json['Where are you looking to purchase a property?'] }}",
+            "Has Agent": "={{ $('Combine All Lead Sources').item.json['Are you currently working with a real estate agent?'] }}",
+            "Last name": "={{ $('Combine All Lead Sources').item.json['Last name'] }}",
+            "Timeframe": "={{ $('Combine All Lead Sources').item.json['When do you plan to purchase a property?'] }}",
+            "First name": "={{ $('Combine All Lead Sources').item.json['First name'] }}",
+            "Phone number": "={{ $('Combine All Lead Sources').item.json['Phone number'] }}",
+            "Pre Approved": "={{ $('Combine All Lead Sources').item.json['Are you pre-approved for a mortgage, or currently working with a lender?'] }}",
+            "Property Type": "={{ $('Combine All Lead Sources').item.json['What type of property are you interested in?'] }}",
+            "Payment Source": "={{ $('Combine All Lead Sources').item.json['How do you plan to purchase the property?'] }}"
+          },
+          "schema": [
+            {
+              "id": "First name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "First name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Last name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone number",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Phone number",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Email",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget",
+              "type": "string",
+              "display": true,
+              "removed": true,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Budget",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Location",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Location",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Property Type",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Property Type",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timeframe",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Timeframe",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment Source",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Payment Source",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pre Approved",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Pre Approved",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Has Agent",
+              "type": "options",
+              "display": true,
+              "options": [
+                {
+                  "name": "Yes",
+                  "value": "Yes"
+                },
+                {
+                  "name": "No",
+                  "value": "No"
+                }
+              ],
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Has Agent",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Source",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "bc5ab708-90f1-45d5-91ff-038143a2ee2f",
+      "name": "Create Duplicate record",
+      "type": "n8n-nodes-base.airtable",
+      "position": [
+        2192,
+        1600
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "0Vlngm19IagbDHdv",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "list",
+          "value": "appBnug5XIRAWl5sK",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK",
+          "cachedResultName": "N8n"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tblaHgYnpXzZl0zRH",
+          "cachedResultUrl": "https://airtable.com/appBnug5XIRAWl5sK/tblaHgYnpXzZl0zRH",
+          "cachedResultName": "Real Estate Qualifier"
+        },
+        "columns": {
+          "value": {
+            "Email": "={{ $('Round-Robin Agent Assignment1').item.json.Email }}",
+            "Source": "={{ $('Round-Robin Agent Assignment1').item.json.Source }}",
+            "Location": "={{ $('Round-Robin Agent Assignment1').item.json['Where are you looking to purchase a property?'] }}",
+            "Has Agent": "={{ $('Round-Robin Agent Assignment1').item.json['Are you currently working with a real estate agent?'] }}",
+            "Last name": "={{ $('Round-Robin Agent Assignment1').item.json['Last name'] }}",
+            "Qualified": "={{ $json.text }}",
+            "Timeframe": "={{ $('Round-Robin Agent Assignment1').item.json['When do you plan to purchase a property?'] }}",
+            "First name": "={{ $('Round-Robin Agent Assignment1').item.json['First name'] }}",
+            "Lead Status": "={{ $('Round-Robin Agent Assignment1').item.json.lead_status }}",
+            "Phone number": "={{ $('Round-Robin Agent Assignment1').item.json['Phone number'] }}",
+            "Pre Approved": "={{ $('Round-Robin Agent Assignment1').item.json['Are you pre-approved for a mortgage, or currently working with a lender?'] }}",
+            "Assigned Time": "={{ $('Round-Robin Agent Assignment1').item.json.assignment_timestamp }}",
+            "Property Type": "={{ $('Round-Robin Agent Assignment1').item.json['What type of property are you interested in?'] }}",
+            "Assigned Agent": "={{ $('Round-Robin Agent Assignment1').item.json.assigned_agent }}",
+            "Payment Source": "={{ $('Round-Robin Agent Assignment1').item.json['How do you plan to purchase the property?'] }}"
+          },
+          "schema": [
+            {
+              "id": "First name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "First name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Last name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone number",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Phone number",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Email",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget",
+              "type": "string",
+              "display": true,
+              "removed": true,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Budget",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Location",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Location",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Property Type",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Property Type",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timeframe",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Timeframe",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment Source",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Payment Source",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pre Approved",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Pre Approved",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Has Agent",
+              "type": "options",
+              "display": true,
+              "options": [
+                {
+                  "name": "Yes",
+                  "value": "Yes"
+                },
+                {
+                  "name": "No",
+                  "value": "No"
+                }
+              ],
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Has Agent",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead Status",
+              "type": "options",
+              "display": true,
+              "options": [
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Contacted",
+                  "value": "Contacted"
+                },
+                {
+                  "name": "Follow-up",
+                  "value": "Follow-up"
+                },
+                {
+                  "name": "Converted",
+                  "value": "Converted"
+                },
+                {
+                  "name": "Couldn’t Convert",
+                  "value": "Couldn’t Convert"
+                }
+              ],
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Lead Status",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Source",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Assigned Agent",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Assigned Agent",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Assigned Time",
+              "type": "dateTime",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Assigned Time",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Qualified",
+              "type": "options",
+              "display": true,
+              "options": [
+                {
+                  "name": "Yes",
+                  "value": "Yes"
+                },
+                {
+                  "name": "No",
+                  "value": "No"
+                }
+              ],
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Qualified",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Transcript",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Transcript",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "readOnly": false,
+              "required": false,
+              "displayName": "Summary",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "622e251f-4c5b-4cae-815d-c3c14a75bf63",
+      "name": "Create A Record",
+      "type": "n8n-nodes-base.airtable",
+      "position": [
+        3280,
+        1232
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "0Vlngm19IagbDHdv",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "a9ac425b-af28-4383-9a16-b4a57f0c16a6",
+      "name": "Combine both duplicate and non-duplicate records",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        2048,
+        2016
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "8ed2a5a8-de20-4454-85b3-e079a1986d52",
+              "operator": {
+                "name": "filter.operator.equals",
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "Yes"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a5ac7fc6-dcfe-4970-8655-ca627a822238",
+      "name": "Are All Info Complete?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        304,
+        1856
+      ],
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "81540608-a83b-4390-a57c-abcb048c6731",
+              "name": "Source",
+              "type": "string",
+              "value": "Website Form"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "6f170a81-8caf-4a48-ae00-78495f50b888",
+      "name": "Normalize Form Leads",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1008,
+        1600
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32bdaca5-a67e-4b50-8c54-225f44cd73c3",
+              "name": "First name",
+              "type": "string",
+              "value": "={{ $json.output['First name'] }}"
+            },
+            {
+              "id": "5d75e269-7654-43d6-bf6e-1518a81c7d8f",
+              "name": "Last name",
+              "type": "string",
+              "value": "={{ $json.output['Last name'] }}"
+            },
+            {
+              "id": "42b6b541-5af1-456d-a580-79d3fcbb99b1",
+              "name": "Phone number",
+              "type": "string",
+              "value": "={{ $json.output['Phone number'] }}"
+            },
+            {
+              "id": "58470c2e-92f0-46a8-b1e9-ab518dedbcf7",
+              "name": "Email",
+              "type": "string",
+              "value": "={{ $json.output.Email }}"
+            },
+            {
+              "id": "10b19f5b-2604-4463-9cde-baba4717b12e",
+              "name": "What is your budget range?",
+              "type": "string",
+              "value": "={{ $json.output['What is your budget range?'] }}"
+            },
+            {
+              "id": "5a7cd33d-174f-47aa-a96a-b0cb166c5b9a",
+              "name": "How do you plan to purchase the property?",
+              "type": "string",
+              "value": "={{ $json.output['How do you plan to purchase the property?'] }}"
+            },
+            {
+              "id": "820cbb3e-a4ae-4973-9bfb-374377cccf5e",
+              "name": "Are you pre-approved for a mortgage, or currently working with a lender?",
+              "type": "string",
+              "value": "={{ $json.output['Are you pre-approved for a mortgage, or currently working with a lender?'] }}"
+            },
+            {
+              "id": "c83f3932-7e39-4a13-a871-9f956463f70d",
+              "name": "What type of property are you interested in?",
+              "type": "string",
+              "value": "={{ $json.output['What type of property are you interested in?'] }}"
+            },
+            {
+              "id": "7c08db65-457e-42e4-85fd-6e0d917223f0",
+              "name": "Where are you looking to purchase a property?",
+              "type": "string",
+              "value": "={{ $json.output['Where are you looking to purchase a property?'] }}"
+            },
+            {
+              "id": "2a20d27e-7a80-484c-a266-efee775173fc",
+              "name": "When do you plan to purchase a property?",
+              "type": "string",
+              "value": "={{ $json.output['When do you plan to purchase a property?'] }}"
+            },
+            {
+              "id": "e5957d9a-9617-46b9-9387-119d578dc3f7",
+              "name": "Are you currently working with a real estate agent?",
+              "type": "string",
+              "value": "={{ $json.output['Are you currently working with a real estate agent?'] }}"
+            },
+            {
+              "id": "b2951fb2-141e-4bcf-9169-ca4195f307d8",
+              "name": "Source",
+              "type": "string",
+              "value": "WhatsApp Form"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8fe6cf5d-ca60-44b8-bcab-a561c37bb8e1",
+      "name": "Normalize WhatsApp Leads",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        992,
+        1088
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "C09MZKZS5QE",
+          "cachedResultName": "test_n8n_invoice"
+        },
+        "text": "=New Lead Assigned to You!\n\n*Name:* {{ $json.fields['First name'] }} {{ $json.fields['Last name'] }}\n*Email:* {{ $json.fields.Email }}\n*Phone:* {{ $json.fields['Phone number'] }}\n*Property Type:* {{ $json.fields['Property Type'] }}\n*Source:* {{ $json.fields.Source }}\n*Location:* {{ $json.fields.Location }}\n*Qualified:* {{ $json.fields.Qualified }}\n*Assigned Agent:* {{ $json.fields['Assigned Agent'] }}\n\n*Recommended Action:* Contact within 15 minutes if qualified for best conversion rate",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "996be72b-a591-46d7-927a-b6ecffa28bf2",
+      "name": "Notify Agent via Slack",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        3600,
+        1136
+      ],
+      "webhookId": "821a13ec-5d57-493d-a9f9-fdca5b5cf45b",
+      "typeVersion": 2.4,
+      "credentials": {
+        "slackApi": {
+          "id": "2isxsy0yCUJzpxjH",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Data Normalization\n\nStandardizes lead  fields:\n- First name\n- Last name\n- Phone number\n- Email\n- What is your budget range?\n- etc\n\n\nEnsures downstream logic works consistently.",
+        "height": 1040,
+        "width": 528,
+        "color": 4
+      },
+      "id": "ca79475e-8df8-4f6d-94e1-d59384ce8dc5",
+      "name": "Sticky Note10",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        896,
+        736
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Website forms Lead intake",
+        "height": 240,
+        "width": 400,
+        "color": 6
+      },
+      "id": "7388c906-c706-4c7d-97d0-bf823bbe03ab",
+      "name": "Sticky Note11",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        192,
+        2160
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## WhatsApp Lead intake",
+        "height": 288,
+        "width": 630,
+        "color": 7
+      },
+      "id": "a7e24af2-2d8a-4f08-ae58-5a6173eb84e4",
+      "name": "Sticky Note12",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        112,
+        624
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### WhatsApp AI Agent - Lead Collection\n- Engages WhatsApp users automatically\n- Collects initial lead details and intent",
+        "height": 288,
+        "width": 624,
+        "color": 7
+      },
+      "id": "494296b4-5994-4553-8cbb-6a502a296779",
+      "name": "Sticky Note13",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        112,
+        944
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### WhatsApp AI Agent - Info Completeness Check\n- Confirms all required lead information is provided\n- Flags missing details for follow-up",
+        "height": 288,
+        "width": 624,
+        "color": 7
+      },
+      "id": "60faeedf-b776-469d-b34a-3b048960a1c5",
+      "name": "Sticky Note14",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        112,
+        1264
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### WhatsApp AI Agent - Extract Lead Info\n- Extracts structured lead data from chat messages\n- Prepares clean fields for CRM and routing",
+        "height": 448,
+        "width": 624,
+        "color": 7
+      },
+      "id": "bdeb90e9-2cef-4671-b354-2d0155b4d4a6",
+      "name": "Sticky Note15",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        112,
+        1648
+      ],
+      "typeVersion": 1
+    }
+  ],
+  "connections": {
+    "Combine All Lead Sources": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicate Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for Duplicates in CRM": {
+      "main": [
+        [
+          {
+            "node": "Route by Location/Property Type1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Duplicate record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Duplicate record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicate Leads": {
+      "main": [
+        [
+          {
+            "node": "Check for Duplicates in CRM",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Report Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Records",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Duplicates Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Report Data": {
+      "main": [
+        [
+          {
+            "node": "Combine both duplicate and non-duplicate records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weekly Report": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Typeform Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Form Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Texts Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Location/Property Type1": {
+      "main": [
+        [
+          {
+            "node": "Round-Robin Agent Assignment1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Round-Robin Agent Assignment1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Round-Robin Agent Assignment1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Round-Robin Agent Assignment1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Create A Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "Check for Duplicates in CRM",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get Records": {
+      "main": [
+        [
+          {
+            "node": "Weekly Fetch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Collection Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Info Completeness Check",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Extract Lead Info",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Lead Collection Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Lead Collection Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Lead Info": {
+      "main": [
+        [
+          {
+            "node": "Normalize WhatsApp Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract Lead Info",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Round-Robin Agent Assignment1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Info Completeness Check": {
+      "main": [
+        [
+          {
+            "node": "Are All Info Complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Duplicates Records": {
+      "main": [
+        [
+          {
+            "node": "7-Day Duplicate Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7-Day Duplicate Count": {
+      "main": [
+        [
+          {
+            "node": "Combine both duplicate and non-duplicate records",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Weekly Fetch": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Report Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Texts Only": {
+      "main": [
+        [
+          {
+            "node": "Lead Collection Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "Info Completeness Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create A Record": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Agent via Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine both duplicate and non-duplicate records": {
+      "main": [
+        [
+          {
+            "node": "Format Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are All Info Complete?": {
+      "main": [
+        [
+          {
+            "node": "Extract Lead Info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Form Leads": {
+      "main": [
+        [
+          {
+            "node": "Combine All Lead Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Normalize WhatsApp Leads": {
+      "main": [
+        [
+          {
+            "node": "Combine All Lead Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "071a0876182ffe008311e3bc3c186115e475a5dd33345dda235ed55bba18b35b"
+  }
+}
